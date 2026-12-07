@@ -1,0 +1,55 @@
+[workspace]
+name = "my-project"
+directory = "."
+
+[[workspace.agents]]
+name = "backend-worker"
+role = "worker"
+directory = "backend"
+command = ["claude"]
+prompt = "PROMPT.md"
+scope = "Backend changes and pull requests"
+
+[[workspace.agents]]
+name = "frontend-worker"
+role = "worker"
+directory = "frontend"
+command = ["claude"]
+prompt = "PROMPT.md"
+scope = "Frontend changes and pull requests"
+
+[[workspace.agents]]
+name = "my-project-qa"
+role = "qa"
+command = ["claude"]
+prompt = "PROMPT.md"
+scope = "Product QA on the local stack"
+
+[[workspace.agents]]
+name = "my-project-reviewer"
+role = "reviewer"
+command = ["codex", "--no-daemon"]
+prompt = "PROMPT.md"
+scope = "Independent code review"
+
+[[workspace.agents]]
+name = "my-project-monitor"
+role = "monitor"
+command = ["claude"]
+prompt = "PROMPT.md"
+scope = "Release monitoring"
+
+[[workspace.agents]]
+name = "my-project-researcher"
+role = "researcher"
+command = ["claude"]
+prompt = "PROMPT.md"
+scope = "Research, evidence gathering, and implementation specs"
+context_mode = "per_task"
+
+[[workspace.agents]]
+name = "my-project-coordinator"
+role = "coordinator"
+command = ["claude"]
+prompt = "PROMPT.md"
+scope = "Coordinate the project team"

@@ -1,0 +1,13 @@
+[workspace]
+name = "my-project"
+directory = "."
+
+[[workspace.agents]]
+name = "worker"
+command = ["claude"]
+scope = "Implementation"
+
+[[workspace.agents]]
+name = "reviewer"
+command = ["codex"]
+scope = "Independent review"

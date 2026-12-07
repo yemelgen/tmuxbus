@@ -1,0 +1,70 @@
+[project]
+name = "tmuxbus"
+version = "0.1.0"
+description = "A workspace-aware MCP message bus for agents running in tmux"
+readme = "README.md"
+license = { file = "LICENSE.txt" }
+requires-python = ">=3.12"
+dependencies = ["fastmcp>=2.14.7,<3", "python-dotenv>=1.2,<2"]
+
+[project.optional-dependencies]
+memory = ["sqlite-vec==0.1.9"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.15", "httpx>=0.28,<1", "mypy>=1.15,<2"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["fastmcp-app"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "I", "UP", "B", "RUF013",
+    "ANN001", "ANN002", "ANN003", "ANN201", "ANN202", "ANN204", "ANN205", "ANN206",
+    "PLC0415",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"fastmcp-app/**/*.py" = ["PLC0415"]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+    "adapters",
+    "cli",
+    "commands",
+    "config",
+    "constants",
+    "contracts",
+    "db",
+    "exceptions",
+    "locking",
+    "log",
+    "models",
+    "repositories",
+    "server",
+    "services",
+    "settings",
+    "tests",
+    "tools",
+    "utils",
+    "version",
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true
+
+[tool.mypy]
+python_version = "3.12"
+files = ["fastmcp-app", "tests"]
+mypy_path = "fastmcp-app"
+strict = true
+follow_imports = "silent"
