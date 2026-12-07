@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.profile_action == "list":
                 result = profiles.list(args.client)
             elif args.profile_action == "create":
-                result = profiles.create(args.client, args.name)
+                result = profiles.create(args.client, args.name, args.path)
             elif args.profile_action == "add":
                 result = profiles.add(args.client, args.name, args.path)
             else:

@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 import sqlite3
 import subprocess
 from pathlib import Path
@@ -68,7 +69,10 @@ class Profiles:
         path = path.expanduser().resolve()
         clean_text(str(path), "Profile path")
         if not path.is_dir():
-            raise BusError(f"Profile directory does not exist: {path}")
+            raise BusError(
+                f"Profile directory does not exist: {path}. To create it, run: "
+                f"tmuxbus profile create {client} {name} --path {shlex.quote(str(path))}"
+            )
         try:
             with self.store.connection() as db:
                 row = records.add(db, client, name, str(path), managed)
@@ -80,17 +84,24 @@ class Profiles:
             ) from error
         return self.get(client, name)
 
-    def create(self, client: str, name: str) -> AccountProfile:
+    def create(self, client: str, name: str, path: Path | None = None) -> AccountProfile:
         self._validate(client, name)
         if name == "default":
             raise BusError("The default profile already uses the client's system configuration")
-        path = self.root / client / name
+        path = path.expanduser().resolve() if path else self.root / client / name
+        clean_text(str(path), "Profile path")
         with lock(self.store.path.parent / "locks", f"profile-{client}-{name}"):
             with self.store.connection() as db:
                 if records.get(db, client, name) is not None:
                     raise BusError(f"Profile {client}/{name} already exists")
             path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            path.mkdir(mode=0o700)
+            try:
+                path.mkdir(mode=0o700)
+            except FileExistsError as error:
+                raise BusError(
+                    f"Profile directory already exists: {path}. To register it unchanged, run: "
+                    f"tmuxbus profile add {client} {name} --path {shlex.quote(str(path))}"
+                ) from error
             seed(client, path)
             return self.add(client, name, path, managed=True)
 

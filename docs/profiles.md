@@ -65,12 +65,15 @@ MCP daemon after introducing these fields.
 ```sh
 tmuxbus profile list
 tmuxbus profile create claude work
+tmuxbus profile create opencode research --path ~/opencode-research
 tmuxbus profile login claude work
 tmuxbus profile add codex second --path ~/.codex2
 tmuxbus mcp setup
 ```
 
-Creation makes a private directory and seeds the tmuxbus MCP connection. Login
+Creation makes a private directory and seeds the tmuxbus MCP connection. It
+uses the profiles directory below unless `--path` names a new directory; an
+existing directory is registered with `profile add` instead. Login
 runs the client's interactive authentication flow without making model requests.
 Adding an existing directory preserves its files. Accounts are not automatically
 moved or copied. The registry stores client, name, path, and ownership metadata

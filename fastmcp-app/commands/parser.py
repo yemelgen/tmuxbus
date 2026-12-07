@@ -260,6 +260,13 @@ def parser() -> CommandParser:
                 metavar="DIR",
                 help="Existing client account directory",
             )
+        if name == "create":
+            leaf.add_argument(
+                "--path",
+                type=Path,
+                metavar="DIR",
+                help="New account directory (default: TMUXBUS_PROFILES_DIR/CLIENT/ACCOUNT)",
+            )
     mcp = command(commands, "mcp", "Configure user-level MCP connections")
     setup = command(
         subcommands(mcp, "mcp_action"),

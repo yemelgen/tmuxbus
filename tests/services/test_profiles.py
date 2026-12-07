@@ -155,6 +155,28 @@ def test_create_profile_seeds_mcp_without_copying_credentials(
         profiles.create(client, "work")
 
 
+def test_create_profile_at_custom_path_and_point_between_create_and_add(
+    profiles: Profiles, tmp_path: Path
+) -> None:
+    missing = tmp_path / "custom accounts" / "opencode2"
+    with pytest.raises(BusError, match="profile create opencode work --path '.*opencode2'"):
+        profiles.add("opencode", "work", missing)
+    assert not missing.exists()
+    assert parser().parse_args(["profile", "create", "opencode", "work"]).path is None
+    args = parser().parse_args(["profile", "create", "opencode", "work", "--path", str(missing)])
+    result = profiles.create(args.client, args.name, args.path)
+    assert result["path"] == str(missing)
+    assert result["managed"] is True
+    assert missing.stat().st_mode & 0o777 == 0o700
+    assert (missing / "config/opencode/opencode.json").is_file()
+    assert not profiles.root.exists()
+    existing = tmp_path / "existing"
+    existing.mkdir()
+    with pytest.raises(BusError, match="profile add codex second --path"):
+        profiles.create("codex", "second", existing)
+    assert list(existing.iterdir()) == []
+
+
 def test_existing_profiles_are_registered_without_modifying_client_files(
     profiles: Profiles, tmp_path: Path
 ) -> None:
