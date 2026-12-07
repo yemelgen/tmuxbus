@@ -69,7 +69,7 @@ def test_real_tmux_receives_literal_input_and_blocks_copy_mode(bus: Bus, tmp_pat
                 time.sleep(0.05)
             text = f"$(touch {shlex.quote(str(marker))}); Enter"
             assert bus.send_keys("local", "worker", text, ["Enter"])["status"] == "sent"
-            while not received.exists():
+            while "Received an answer" not in bus.tmux.capture(pane, 20):
                 assert time.monotonic() < deadline
                 time.sleep(0.05)
             assert json.loads(received.read_text().strip()) == text
