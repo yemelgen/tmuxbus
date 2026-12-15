@@ -1,75 +1,85 @@
 # Command line
 
-Use `./manage.sh` from the checkout, or `tmuxbus` through a PATH link.
-`./agent.sh` is a shortcut for `./manage.sh agent`.
+These examples use the [PATH links](../README.md#commands-from-any-directory).
+You can replace `tmuxbus` with `./manage.sh` and `agent` with `./agent.sh`
+in the checkout. Add `--help` at any level.
+
+## Workspaces and tasks
+
+Start the worker from the [example project](../examples/workspace.toml)
+and attach to its session.
 
 ```sh
 tmuxbus workspace list
-tmuxbus workspace open -w my-project
-tmuxbus workspace start -w my-project --dry-run
-tmuxbus workspace start backend-worker -w my-project
-tmuxbus workspace agents -w my-project
-tmuxbus task list -w my-project --status active --assignee backend-worker
+tmuxbus workspace start --dry-run
+tmuxbus workspace start worker
+tmuxbus workspace agents
+tmuxbus workspace open
+```
+
+`open` attaches unless you pass `--detach`. Workspace and task commands
+use `-w NAME`, then the nearest project file, then `local`.
+
+```sh
+tmuxbus task list -w my-project --status active --assignee worker
 tmuxbus task show TASK-123 -w my-project
 ```
 
-`--config FILE`, `--state-dir DIR`, and `--socket PATH` work before the command,
-between command levels, or after its arguments. Repeated options use the last
-explicit value. For workspace and task commands, `-w/--workspace` overrides
-project discovery; without either, the workspace is `local`.
-
-```sh
-tmuxbus --config /path/to/tmuxbus.toml workspace start --dry-run
-tmuxbus workspace start --config /path/to/tmuxbus.toml --dry-run
-```
+The CLI reads tasks. Use [MCP](tasks.md) to create, assign or update them.
 
 ## Messages, guests, and panes
 
-These operations require an explicit workspace because addresses can repeat
-across projects. Retrying notifications without `-w` checks all workspaces.
+Try messaging with two guests. Use a new retry key for each new message.
 
 ```sh
-tmuxbus guest register researcher -w my-project
-tmuxbus guest heartbeat researcher -w my-project
-tmuxbus message send researcher backend-worker "Findings are ready" -w my-project --idempotency-key findings-1
-tmuxbus message inbox backend-worker -w my-project --after-id 0 --limit 20
-tmuxbus message ack backend-worker 42 -w my-project
-tmuxbus message retry -w my-project
-tmuxbus guest leave researcher -w my-project
-tmuxbus pane screen backend-worker -w my-project --lines 80
-tmuxbus pane send-keys backend-worker -w my-project --key k --key l
-tmuxbus pane send-keys backend-worker -w my-project --key Enter
-tmuxbus pane send-keys backend-worker -w my-project --text "Use the test database." --key Enter
+tmuxbus guest register writer -w local
+tmuxbus guest register reader -w local
+tmuxbus message send writer reader "Review the draft" -w local --idempotency-key draft-1
+tmuxbus message inbox reader -w local --after-id 0 --limit 20
 ```
 
-Reading does not acknowledge messages. Use `--text`, repeat `--key`, or combine
-them. [Terminal input](mcp-tools.md#terminal-input) works independently of
-the program's prompt wording.
+After handling the message, replace `42` with its ID. Reading alone leaves
+it in the inbox.
+
+```sh
+tmuxbus message ack reader 42 -w local
+tmuxbus guest leave reader -w local
+tmuxbus guest leave writer -w local
+```
+
+For longer sessions, renew each guest every 30 seconds with
+`tmuxbus guest heartbeat NAME -w local`. These commands require `-w`
+except `tmuxbus message retry`, which defaults to all workspaces.
+
+Inspect a running agent's pane first. Send [text or keys](mcp-tools.md#terminal-input)
+as needed.
+
+```sh
+tmuxbus pane screen worker -w my-project --lines 80
+tmuxbus pane send-keys worker -w my-project --key k --key l
+tmuxbus pane send-keys worker -w my-project --key Enter
+tmuxbus pane send-keys worker -w my-project --text "Use the test database." --key Enter
+```
 
 ## Launching clients and configuring accounts
 
 ```sh
-agent -a work claude --model opus
-agent -g -w my-project codex
 tmuxbus profile list
-tmuxbus profile create claude work
-tmuxbus profile add codex work --path ~/.codex-work
-tmuxbus profile remove codex work
-tmuxbus profile login claude work
 tmuxbus mcp setup --dry-run
-tmuxbus mcp setup codex -a work
+agent -p worker --dry-run
+agent -g -w my-project codex
 ```
 
-Put tmuxbus options before the client command. Arguments after `claude`,
-`codex`, or another executable belong to that client, including options that
-share a tmuxbus name. An optional `--` marks the command boundary explicitly.
-`-n` selects the agent name; use `--dry-run` to preview a launch.
-See [Profiles](profiles.md) and [Connecting clients](connecting.md).
+Put launcher flags before the client command, optionally separated by `--`.
+The client gets the remaining arguments. See [Profiles](profiles.md) and
+[Connections](connecting.md).
 
 ## Output
 
-Noninteractive commands return JSON on stdout; diagnostics go to stderr.
-`init` returns `{"path": "...", "created": true}`. Interactive client launches,
-login, and workspace attachment keep their native terminal behavior.
-Parser usage errors exit with code 2; operation failures exit with 1.
+Noninteractive commands write JSON to stdout and diagnostics to stderr.
+Usage errors exit with 2, operation failures with 1. Login, attachment and
+interactive clients use the terminal.
+
+`--config FILE`, `--state-dir DIR` and `--socket PATH` work at any command
+level. The last explicit value wins. See [path rules](configuration.md#precedence-and-paths).
 
