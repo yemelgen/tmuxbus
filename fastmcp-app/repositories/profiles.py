@@ -37,3 +37,9 @@ def add(db: sqlite3.Connection, client: str, name: str, path: str, managed: bool
     record = get(db, client, name)
     assert record is not None
     return record
+
+
+def remove(db: sqlite3.Connection, client: str, name: str) -> AccountProfile | None:
+    record = get(db, client, name)
+    db.execute("DELETE FROM client_profiles WHERE client=? AND name=?", (client, name))
+    return record

@@ -195,6 +195,22 @@ def test_init_returns_json_and_profile_listing_does_not_initialize_unrelated_fea
     assert "tasks" not in tables and "memory_items" not in tables
 
 
+def test_profile_remove_prints_the_unregistered_profile(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    account = tmp_path / "codex account"
+    account.mkdir()
+    options = ["--state-dir", str(tmp_path / "state"), "--config", str(tmp_path / "none.toml")]
+    assert main(["profile", "add", "codex", "second", "--path", str(account), *options]) == 0
+    capsys.readouterr()
+    assert main(["profile", "remove", "codex", "second", *options]) == 0
+    removed = json.loads(capsys.readouterr().out)
+    assert removed == {"client": "codex", "name": "second", "path": str(account), "managed": False}
+    assert account.is_dir()
+    assert main(["profile", "remove", "codex", "second", *options]) == 1
+    assert "No codex account profile" in capsys.readouterr().err
+
+
 def test_public_help_lists_commands_and_hides_the_internal_launcher() -> None:
     help_ = parser().format_help()
     assert "commands:" in help_ and "workspace" in help_ and "message" in help_

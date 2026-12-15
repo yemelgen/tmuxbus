@@ -39,6 +39,8 @@ def main(argv: list[str] | None = None) -> int:
                 result = profiles.create(args.client, args.name, args.path)
             elif args.profile_action == "add":
                 result = profiles.add(args.client, args.name, args.path)
+            elif args.profile_action == "remove":
+                result = profiles.remove(args.client, args.name)
             else:
                 raise BusError(f"Unsupported profile command: {args.profile_action}")
             print(json.dumps(result, indent=2))

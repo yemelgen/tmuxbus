@@ -68,6 +68,7 @@ tmuxbus profile create claude work
 tmuxbus profile create opencode research --path ~/opencode-research
 tmuxbus profile login claude work
 tmuxbus profile add codex second --path ~/.codex2
+tmuxbus profile remove codex second
 tmuxbus mcp setup
 ```
 
@@ -78,6 +79,13 @@ runs the client's interactive authentication flow without making model requests.
 Adding an existing directory preserves its files. Accounts are not automatically
 moved or copied. The registry stores client, name, path, and ownership metadata
 in `bus.sqlite3`; clients manage their own credentials and OS credential stores.
+
+Removal unregisters the account and prints its former path. The directory and
+its login state stay in place, so `profile add` can restore it; delete the
+directory yourself when it is no longer needed. Removal also clears a profile
+whose directory was already deleted. Running agents keep their account, while
+new launches and `mcp setup` no longer select it. The native `default` cannot
+be removed.
 
 `tmuxbus mcp setup` adds or refreshes the bus connection for native defaults and
 registered accounts, including directories added with `profiles add`. Use

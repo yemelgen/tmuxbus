@@ -105,6 +105,23 @@ class Profiles:
             seed(client, path)
             return self.add(client, name, path, managed=True)
 
+    def remove(self, client: str, name: str) -> AccountProfile:
+        """Unregister an account; its directory and client login state stay untouched."""
+        self._validate(client, name)
+        if name == "default":
+            raise BusError(
+                "The default profile always uses the client's system configuration "
+                "and cannot be removed"
+            )
+        with lock(self.store.path.parent / "locks", f"profile-{client}-{name}"):
+            with self.store.connection() as db:
+                row = records.remove(db, client, name)
+        if row is None:
+            raise BusError(
+                f"No {client} account profile {name!r}. Run: tmuxbus profile list {client}"
+            )
+        return row
+
     def prepare(self, command: tuple[str, ...], account: str | None = None) -> Launch:
         client = Path(command[0]).name
         env = dict(os.environ)

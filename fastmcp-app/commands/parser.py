@@ -240,6 +240,7 @@ def parser() -> CommandParser:
         ("list", "List native defaults and registered account profiles"),
         ("create", "Create a private account profile and seed its MCP connection"),
         ("add", "Register an existing account directory without changing its files"),
+        ("remove", "Unregister an account profile; its directory and files are kept"),
         ("login", "Run the client's native login for one account"),
     ):
         leaf = command(profile_commands, name, help_, action="profile")

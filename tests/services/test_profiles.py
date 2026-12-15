@@ -195,6 +195,29 @@ def test_existing_profiles_are_registered_without_modifying_client_files(
         profiles.add("codex", "duplicate", existing)
 
 
+def test_remove_unregisters_profile_but_keeps_its_files(profiles: Profiles, tmp_path: Path) -> None:
+    created = profiles.create("claude", "work")
+    profile_path = created["path"]
+    assert profile_path is not None
+    path = Path(profile_path)
+    args = parser().parse_args(["profile", "remove", "claude", "work"])
+    assert profiles.remove(args.client, args.name) == created
+    assert [profile["name"] for profile in profiles.list("claude")] == ["default"]
+    assert (path / ".claude.json").is_file()
+    with pytest.raises(BusError, match="No claude account profile 'work'"):
+        profiles.remove("claude", "work")
+    with pytest.raises(BusError, match="profile add claude work --path"):
+        profiles.create("claude", "work")
+    assert profiles.add("claude", "work", path)["path"] == str(path)
+    stale = tmp_path / "stale"
+    stale.mkdir()
+    profiles.add("codex", "second", stale)
+    stale.rmdir()
+    assert profiles.remove("codex", "second")["path"] == str(stale)
+    with pytest.raises(BusError, match="system configuration"):
+        profiles.remove("claude", "default")
+
+
 @pytest.mark.parametrize(
     "client,selector",
     [("claude", "CLAUDE_CONFIG_DIR"), ("codex", "CODEX_HOME")],

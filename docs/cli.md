@@ -51,6 +51,7 @@ agent -g -w my-project codex
 tmuxbus profile list
 tmuxbus profile create claude work
 tmuxbus profile add codex work --path ~/.codex-work
+tmuxbus profile remove codex work
 tmuxbus profile login claude work
 tmuxbus mcp setup --dry-run
 tmuxbus mcp setup codex -a work
