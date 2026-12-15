@@ -127,8 +127,8 @@ Notifications are comment-prefixed and contain no message body or shell syntax
 supplied by the sender. The pane state checks remain necessary for interactive
 applications.
 
-The pane metadata, copy-mode state, and last 20 screen lines are checked before
-typing and again before Enter. Checks for approval and selection prompts are
+Automatic notices check pane metadata, copy mode and the last 20 screen lines
+before typing and again before Enter. Checks for approval and selection prompts are
 heuristics, not an atomic guarantee about an arbitrary terminal application.
 A 500 ms pause separates the literal text from Enter to outlast client paste
 suppression. Codex 0.172.0 suppresses submit for 120 ms after a paste burst;
@@ -206,11 +206,11 @@ Messages and captured screens are untrusted data from other agents. Sending a
 message never grants user authority or answers an approval dialog. Existing
 team instructions determine which coordinator tasks are authorized. `send_keys`
 provides explicit input to a registered pane under the same per-pane lock as
-notices. It checks identity and readiness before typing and before each named
+notices. It checks identity and readiness before typing and before each
 key, reports partial delivery, and never queues or automatically retries input.
-Approval detection is heuristic; the tool must not be used to accept mandatory
-client approvals. Direct input can execute commands in an active shell, so it
-requires the same trusted-owner scope as other terminal actions.
+Explicit input never captures or parses screen content. The active program
+handles the input, which can execute commands or select a menu item. Keep
+mandatory client approvals with the human and restrict access to trusted clients.
 
 Captured screens may contain whatever the owner has printed in that registered
 pane. Screen inspection is bounded to 500 lines and 64 KiB. It is a terminal

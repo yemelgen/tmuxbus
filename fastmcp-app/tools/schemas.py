@@ -2,7 +2,10 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from adapters.tmux import TERMINAL_KEY_PATTERN
 from models.tasks import STAGES, STATUSES
+
+TerminalKey = Annotated[str, Field(pattern=TERMINAL_KEY_PATTERN)]
 
 WorkspaceName = Annotated[
     str,

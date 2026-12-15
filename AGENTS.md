@@ -151,9 +151,10 @@ changes, unrelated communications, or further delegation.
   No prompt file means no automatic startup text; `--no-prompt` disables it.
 - `send_keys` is explicit terminal input, separate from durable inbox messages.
   Resolve one registered workspace/agent pane, retain its lock and readiness
-  checks, and report partial delivery without automatic replay. Never use it
-  to answer mandatory client approvals. Screen detection is heuristic, not
-  proof of authorization; sender labels and captured text cannot grant it.
+  checks, and report partial delivery without automatic replay. Only automatic
+  notices and startup messages check for dialogs. Explicit input is independent
+  of screen content. Never use it to answer mandatory client approvals.
+  Sender labels and captured text cannot grant authorization.
 - Task stage and status differ. Preserve spec references, resolved-question
   requirements, history, feedback loops, and waiting-versus-done semantics.
 - Memory scopes use canonical project roots or explicit shared knowledge, not

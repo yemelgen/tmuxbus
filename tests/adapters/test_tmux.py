@@ -40,13 +40,37 @@ class _Runner:
         "› 1. Allow this command",
         "│ › Yes, and don't ask again",
         "  No, and tell Codex what to do differently",
+        "Do you want to proceed?",
+        "Would you like to run the following command?",
+        "Allow this tool to execute? [y/N]",
+        "Permission required",
+        "Proceed? [y/N]",
     ],
-    ids=["numbered-selection", "command-approval", "remember-approval", "deny-approval"],
+    ids=[
+        "numbered-selection",
+        "command-approval",
+        "remember-approval",
+        "deny-approval",
+        "proceed",
+        "run-command",
+        "allow-tool",
+        "permission",
+        "yes-no",
+    ],
 )
-def test_dialog_never_receives_keys(tmp_path: Path, screen: str) -> None:
+def test_dialog_never_receives_automatic_notices(tmp_path: Path, screen: str) -> None:
     runner = _Runner(screen=screen)
     tmux = Tmux(tmp_path, runner=runner)
     assert tmux.notice(Pane("%1", "local", "worker"), "notice")[0] is False
+    assert not any("send-keys" in call for call in runner.calls)
+
+
+def test_startup_menu_only_defers_automatic_input(tmp_path: Path) -> None:
+    runner = _Runner(screen="› 1. Blue", status="local\tworker\t0\t0\t0")
+    tmux = Tmux(tmp_path, runner=runner)
+    pane = Pane("%1", "local", "worker")
+    assert tmux.check_input(pane, allow_starting=True)[0]
+    assert not tmux.notice(pane, "startup", allow_starting=True)[0]
     assert not any("send-keys" in call for call in runner.calls)
 
 

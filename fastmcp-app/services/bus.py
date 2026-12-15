@@ -3,7 +3,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 import services.workspaces as workspaces
-from adapters.tmux import TerminalKey, Tmux
+from adapters.tmux import Tmux
 from config import Config
 from contracts import JsonObject
 from exceptions import BusError
@@ -245,7 +245,7 @@ class Bus:
         }
 
     def send_keys(
-        self, workspace: str, agent: str, text: str = "", keys: list[TerminalKey] | None = None
+        self, workspace: str, agent: str, text: str = "", keys: list[str] | None = None
     ) -> JsonObject:
         valid_name(workspace)
         valid_name(agent)

@@ -115,9 +115,9 @@ the local guest launcher handles this automatically. Unused entries are cleaned
 up while unread mail and active work keep their addresses. See
 [Guest presence](docs/mcp-tools.md#guest-presence).
 
-For direct interaction, inspect `read_agent_screen` and use `send_keys` to answer
-ordinary text questions. See [Terminal input](docs/mcp-tools.md#terminal-input)
-for named keys, delivery status, and approval boundaries.
+For direct interaction, check `read_agent_screen`, then use `send_keys` to navigate
+menus, answer questions or press Enter. See [Terminal input](docs/mcp-tools.md#terminal-input)
+for examples, delivery status and approval boundaries.
 
 Tasks track stages, status, assignments, evidence, and questions. Dedicated
 `per_task` researchers start a fresh Claude process for each assignment. Use

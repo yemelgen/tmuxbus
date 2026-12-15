@@ -3,10 +3,9 @@ from typing import Annotated
 from fastmcp import FastMCP
 from pydantic import Field
 
-from adapters.tmux import TerminalKey
 from contracts import JsonObject
 from services.bus import Bus
-from tools.schemas import AgentName, WorkspaceName
+from tools.schemas import AgentName, TerminalKey, WorkspaceName
 from tools.threads import threaded
 
 
@@ -99,19 +98,18 @@ def register_tools(server: FastMCP, bus: Bus) -> None:
         keys: Annotated[
             list[TerminalKey] | None,
             Field(
-                description="Up to 16 named keys sent after text; include Enter to submit.",
+                description="Up to 16 individual keys, such as k, l, Enter, F5 or C-r.",
                 max_length=16,
             ),
         ] = None,
     ) -> JsonObject:
-        """Send explicit terminal input to a registered agent pane after inspecting its screen.
+        """Send text, individual keys, or both to a registered interactive pane.
 
-        Use for authorized interaction and ordinary text answers, never to accept mandatory client
-        approvals. Checks pane identity, startup, copy mode, task-worker state and detected
-        approval/selection dialogs before input and each key. Detection is heuristic, not proof
-        of authorization. Returns sent/blocked/partial with text_sent, keys_sent and detail.
-        Text is literal; named keys follow after a delay. Input may execute commands in a shell.
-        Delivery is immediate, not queued or acknowledged, and cannot be safely retried blindly.
-        Reinspect the screen after partial delivery or an error before sending anything else.
+        Check the pane with read_agent_screen first. Send keys=["k", "l"] for navigation,
+        keys=["Enter"] to select an item, or text="example" with keys=["Enter"] to submit it.
+        Text goes first. No prompt format is required. Input can execute commands.
+
+        Returns sent/blocked/partial with text_sent, keys_sent and detail. Nothing is queued
+        or retried. Inspect the screen again after partial delivery or an error.
         """
         return bus.send_keys(workspace, agent, text, keys)

@@ -151,31 +151,34 @@ completion; see [checking progress](delegation.md#checking-progress).
 
 ## Terminal input
 
-Inspect the pane with `read_agent_screen`, then use `send_keys` for authorized
-interaction, such as answering an ordinary text question:
+`send_keys` works the same way for any program in a registered interactive
+pane. Inspect the pane with `read_agent_screen` first. Send individual keys
+for Vim-style navigation, press Enter alone, or submit text with Enter.
 
 ```python
-send_keys(
-    workspace="my-project",
-    agent="worker",
-    text="Use the test database.",
-    keys=["Enter"],
-)
+send_keys(workspace="my-project", agent="worker", keys=["k", "l"])
+send_keys(workspace="my-project", agent="worker", keys=["Enter"])
+send_keys(workspace="my-project", agent="worker", text="cache", keys=["Enter"])
 ```
 
-The CLI equivalent is
-`tmuxbus pane send-keys worker -w my-project --text "Use the test database." --key Enter`.
-Repeat `--key` for a sequence. Omit keys to type without submitting.
+Text goes first. `text="k"` and `keys=["k"]` both send a single lowercase
+`k` without Enter. Text is literal, limited to 4096 characters, and cannot
+contain newlines or control characters.
 
-Text is literal, limited to 4096 characters, and cannot contain newlines or
-control characters. Send up to 16 named keys: `Enter`, `Tab`, `BTab`, `Escape`,
-`Up`, `Down`, `Left`, `Right`, `BSpace` (backspace), `DC` (delete), `Home`, `End`,
-`PPage`, `NPage`, `C-c`, `C-d`, `C-u`, `C-w`, or `C-l`.
+Send up to 16 keys in order. Each entry can be a single character, `F1`
+through `F12`, or a named key such as `Enter`, `Tab`, `BTab`, `Escape`, `Space`,
+`BSpace`, `DC` (delete), `IC` (insert), `Up`, `Down`, `Left`, `Right`, `Home`,
+`End`, `PageUp` or `PageDown`. Use `C-` for Ctrl, `M-` for Alt/Meta and `S-`
+for Shift, as in `C-r` or `S-Left`. The CLI takes one `--key` per entry.
 
-Input targets one registered pane. Startup, copy mode, exited panes, queue workers,
-and detected approval/selection dialogs block delivery. Checks repeat before
-each key, with a 500 ms delay. Detection is heuristic; never use this tool to
-accept mandatory client approvals. Input can execute commands if a shell is active.
+Explicit input never reads the screen or matches prompt wording. The active
+program interprets each key, so Enter can execute a command or select an item.
+Only automatic notices and startup messages check for dialogs. Terminal input
+does not change [delegation authority](delegation.md#trust-and-approvals).
+
+tmuxbus checks the target before typing and again before each key after
+a 500 ms delay. A changed or exited pane, startup, copy mode and queue workers
+block delivery.
 
 Results include `status` (`sent`, `blocked`, or `partial`), `text_sent`,
 `keys_sent`, and `detail`. Sent means tmux accepted input, not that the app handled

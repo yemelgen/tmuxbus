@@ -37,11 +37,14 @@ tmuxbus message ack backend-worker 42 -w my-project
 tmuxbus message retry -w my-project
 tmuxbus guest leave researcher -w my-project
 tmuxbus pane screen backend-worker -w my-project --lines 80
+tmuxbus pane send-keys backend-worker -w my-project --key k --key l
+tmuxbus pane send-keys backend-worker -w my-project --key Enter
 tmuxbus pane send-keys backend-worker -w my-project --text "Use the test database." --key Enter
 ```
 
-Reading does not acknowledge messages. Named keys are repeatable; terminal
-input retains the [approval and delivery safeguards](mcp-tools.md#terminal-input).
+Reading does not acknowledge messages. Use `--text`, repeat `--key`, or combine
+them. [Terminal input](mcp-tools.md#terminal-input) works independently of
+the program's prompt wording.
 
 ## Launching clients and configuring accounts
 

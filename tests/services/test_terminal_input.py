@@ -3,12 +3,12 @@ import json
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 from fastmcp import Client
 
-from adapters.tmux import Pane, TerminalKey, Tmux
+from adapters.tmux import Pane, Tmux
 from cli import main
 from exceptions import BusError
 from server import create_server
@@ -66,6 +66,7 @@ def test_terminal_text_is_literal_and_submit_is_delayed(bus: Bus, terminal: _Inp
         ["tmux", "-S", "/tmp/test-only.sock", "send-keys", "-t", "%1", "--", "Enter"],
     ]
     assert terminal.delays == [0.5]
+    assert not any("capture-pane" in call for call in terminal.calls)
     assert bus.read_messages("local", "worker") == []
 
 
@@ -85,32 +86,31 @@ def test_text_only_does_not_submit_and_keys_only_preserve_order(
 @pytest.mark.parametrize(
     "screen",
     [
-        "❯ 1. Yes\n  2. No",
-        "│ › Yes, and don't ask again",
-        "Do you want to proceed?",
-        "Would you like to run the following command?",
-        "Allow this tool to execute? [y/N]",
-        "Permission required",
-        "Proceed? [y/N]",
+        "❯ 1. Blue\n  2. Green",
+        "Seleccione una opción",
+        "",
     ],
-    ids=[
-        "selection",
-        "remember-approval",
-        "proceed",
-        "run-command",
-        "allow-tool",
-        "permission",
-        "yes-no",
-    ],
+    ids=["numbered-menu", "localized-prompt", "empty"],
 )
-def test_detected_dialogs_receive_no_explicit_input(
+def test_enter_alone_does_not_read_or_match_screen_text(
     bus: Bus, terminal: _InputRunner, screen: str
 ) -> None:
     terminal.screen = screen
-    result = bus.send_keys("local", "worker", "yes", ["Enter"])
-    assert result["status"] == "blocked"
-    assert not result["text_sent"] and result["keys_sent"] == []
-    assert not terminal.sends
+    result = bus.send_keys("local", "worker", keys=["Enter"])
+    assert result["status"] == "sent"
+    assert not result["text_sent"] and result["keys_sent"] == ["Enter"]
+    assert terminal.sends == [
+        ["tmux", "-S", "/tmp/test-only.sock", "send-keys", "-t", "%1", "--", "Enter"]
+    ]
+    assert not any("capture-pane" in call for call in terminal.calls)
+
+
+def test_vim_keys_and_shortcuts_are_sent_individually(bus: Bus, terminal: _InputRunner) -> None:
+    keys = ["k", "l", "G", "/", "F5", "C-r", "M-x", "S-Left", "C-M-Right", "Space"]
+    result = bus.send_keys("local", "worker", keys=keys)
+    assert result["status"] == "sent"
+    assert not result["text_sent"] and result["keys_sent"] == keys
+    assert [call[-1] for call in terminal.sends] == keys
 
 
 @pytest.mark.parametrize(
@@ -133,12 +133,10 @@ def test_unavailable_pane_states_receive_no_explicit_input(
     assert not terminal.sends
 
 
-def test_dialog_after_text_stops_before_enter_and_reports_partial_delivery(
-    bus: Bus, terminal: _InputRunner, monkeypatch: pytest.MonkeyPatch
+def test_copy_mode_after_text_stops_before_enter_and_reports_partial_delivery(
+    bus: Bus, terminal: _InputRunner
 ) -> None:
-    monkeypatch.setattr(
-        "adapters.tmux.time.sleep", lambda _: setattr(terminal, "screen", "Permission required")
-    )
+    terminal.on_send = lambda _: setattr(terminal, "status", "local\tworker\t1\t0\t1\t0")
     result = bus.send_keys("local", "worker", "answer", ["Enter"])
     assert result["status"] == "partial" and result["text_sent"]
     assert result["keys_sent"] == []
@@ -174,7 +172,10 @@ def test_tmux_error_after_text_reports_partial_delivery(bus: Bus, terminal: _Inp
         ("\x7f", []),
         ("\x9b", []),
         ("", ["-R"]),
-        ("", ["C-m"]),
+        ("", ["\n"]),
+        ("", [""]),
+        ("", ["F13"]),
+        ("answer", ["k", "Enetr"]),
         ("", ["Enter"] * 17),
     ],
     ids=[
@@ -188,7 +189,10 @@ def test_tmux_error_after_text_reports_partial_delivery(bus: Bus, terminal: _Inp
         "delete",
         "c1",
         "option",
-        "alias",
+        "control-byte",
+        "empty-key",
+        "unknown-function-key",
+        "invalid-key-after-valid",
         "too-many-keys",
     ],
 )
@@ -219,7 +223,7 @@ def test_ambiguous_agent_registration_is_rejected(bus: Bus, terminal: _InputRunn
     assert not terminal.sends
 
 
-def test_mcp_exposes_named_keys_and_returns_delivery_state(
+def test_mcp_accepts_individual_and_named_keys_and_returns_delivery_state(
     bus: Bus, terminal: _InputRunner
 ) -> None:
     async def scenario() -> None:
@@ -230,47 +234,54 @@ def test_mcp_exposes_named_keys_and_returns_delivery_state(
             assert tool.annotations.idempotentHint is False
             key_options = tool.inputSchema["properties"]["keys"]["anyOf"]
             key_schema = next(option for option in key_options if option["type"] == "array")
-            assert set(key_schema["items"]["enum"]) == set(get_args(TerminalKey))
+            assert key_schema["items"]["type"] == "string"
+            result = await client.call_tool(
+                "send_keys", {"workspace": "local", "agent": "worker", "keys": ["k", "l"]}
+            )
+            assert result.structured_content["keys_sent"] == ["k", "l"]
+            assert [call[-1] for call in terminal.sends] == ["k", "l"]
             result = await client.call_tool(
                 "send_keys",
                 {"workspace": "local", "agent": "worker", "text": "answer", "keys": ["Enter"]},
             )
             assert result.structured_content["status"] == "sent"
-            terminal.screen = "Permission required"
+            terminal.screen = "› 1. Blue\n  2. Green"
+            result = await client.call_tool(
+                "send_keys", {"workspace": "local", "agent": "worker", "keys": ["Enter"]}
+            )
+            assert result.structured_content["status"] == "sent"
+            assert result.structured_content["keys_sent"] == ["Enter"]
+            terminal.status = "local\tworker\t1\t0\t1\t0"
             result = await client.call_tool(
                 "send_keys", {"workspace": "local", "agent": "worker", "keys": ["Enter"]}
             )
             assert result.structured_content["status"] == "blocked"
-            assert len(terminal.sends) == 2
+            assert len(terminal.sends) == 5
 
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize(
+    "options,expected_keys",
+    [
+        (["--text", "answer", "--key", "Enter"], ["Enter"]),
+        (["--key", "k", "--key", "l"], ["k", "l"]),
+        (["--key", "Enter"], ["Enter"]),
+    ],
+    ids=["text-and-enter", "vim-keys", "enter-only"],
+)
 def test_cli_returns_delivery_json(
     bus: Bus,
     terminal: _InputRunner,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    options: list[str],
+    expected_keys: list[str],
 ) -> None:
     monkeypatch.setattr("services.bus.Bus", lambda config: bus)
-    assert (
-        main(
-            [
-                "--config",
-                str(tmp_path / "config.toml"),
-                "pane",
-                "send-keys",
-                "worker",
-                "--text",
-                "answer",
-                "--key",
-                "Enter",
-                "-w",
-                "local",
-            ]
-        )
-        == 0
-    )
+    args = ["--config", str(tmp_path / "config.toml"), "pane", "send-keys", "worker", "-w", "local"]
+    assert main([*args, *options]) == 0
     result = json.loads(capsys.readouterr().out)
-    assert result["status"] == "sent" and result["keys_sent"] == ["Enter"]
+    assert result["status"] == "sent" and result["keys_sent"] == expected_keys
+    assert result["text_sent"] == ("--text" in options)

@@ -3,10 +3,8 @@
 import argparse
 import os
 from pathlib import Path
-from typing import get_args
 
 from adapters.clients import CLIENTS
-from adapters.tmux import TerminalKey
 from commands.base import CommandParser, command, integer, shared_options, subcommands, workspace
 from models.tasks import STAGES, STATUSES
 from settings import DEFAULT_HOST, DEFAULT_PORT
@@ -68,9 +66,8 @@ def _arguments(parser: CommandParser, action: str) -> None:
                 "--key",
                 dest="keys",
                 action="append",
-                choices=get_args(TerminalKey),
                 metavar="KEY",
-                help="Named terminal key, such as Enter or C-c (repeatable)",
+                help="One key, such as k, Enter, F5 or C-r (repeatable)",
             )
         elif action == "inbox":
             parser.add_argument(
@@ -219,10 +216,10 @@ def parser() -> CommandParser:
         ),
         (
             "pane",
-            "Inspect agent panes and send guarded terminal input",
+            "Inspect agent panes and send terminal input",
             [
                 ("screen", "screen", "Read an agent's pane"),
-                ("send-keys", "send-keys", "Send guarded input to a registered agent pane"),
+                ("send-keys", "send-keys", "Send text, keys, or both to a registered pane"),
             ],
         ),
     ]

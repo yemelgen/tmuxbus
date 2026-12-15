@@ -97,7 +97,7 @@ class _StartupTmux(_AgentTmux):
         if self.checks <= self.failing_checks:
             raise BusError("tmux: command failed")
         if self.checks <= self.blocked_checks:
-            return False, "pane may be showing an approval or selection dialog"
+            return False, "pane is in copy mode"
         return True, ""
 
     def notice(self, pane: Pane, text: str, **kwargs: Any) -> tuple[bool, str]:
@@ -165,7 +165,7 @@ def test_startup_only_types_when_a_prompt_file_is_configured(
 @pytest.mark.parametrize(
     "startup",
     [{"blocked_checks": 700}, {"failing_checks": 3}],
-    ids=["dialog-outlasts-fast-polling", "transient-tmux-error"],
+    ids=["copy-mode-outlasts-fast-polling", "transient-tmux-error"],
 )
 def test_slow_or_failing_startup_still_becomes_ready(
     bus: Bus, monkeypatch: pytest.MonkeyPatch, startup: dict[str, int]

@@ -4,7 +4,7 @@ import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Protocol, get_args
+from typing import Protocol
 
 from exceptions import BusError
 from locking import lock
@@ -24,28 +24,11 @@ _PERMISSION = re.compile(
     r"(?:proceed|continue)\?\s*[\[(])",
     re.IGNORECASE | re.MULTILINE,
 )
-TerminalKey = Literal[
-    "Enter",
-    "Tab",
-    "BTab",
-    "Escape",
-    "Up",
-    "Down",
-    "Left",
-    "Right",
-    "BSpace",
-    "DC",
-    "Home",
-    "End",
-    "PPage",
-    "NPage",
-    "C-c",
-    "C-d",
-    "C-u",
-    "C-w",
-    "C-l",
-]
-_NAMED_KEYS = frozenset(get_args(TerminalKey))
+# tmux types an unknown key name as text. Reject typos before sending any input.
+TERMINAL_KEY_PATTERN = (
+    r"^(?:[CMS]-){0,3}(?:[^\x00-\x1f\x7f-\x9f]|Enter|Tab|BTab|Escape|Space|BSpace|"
+    r"Up|Down|Left|Right|DC|IC|Home|End|PPage|NPage|PageUp|PageDown|PgUp|PgDn|F[1-9]|F1[0-2])$"
+)
 # Codex keeps Enter in its paste-suppression window for 120 ms after the last character.
 _SUBMIT_DELAY = 0.5
 
@@ -79,8 +62,13 @@ class Pane:
 @dataclass(frozen=True)
 class KeyDelivery:
     text_sent: bool = False
-    keys_sent: tuple[TerminalKey, ...] = ()
+    keys_sent: tuple[str, ...] = ()
     detail: str = ""
+
+
+def _input_argument(value: str) -> str:
+    # tmux parses a trailing semicolon as a command separator even in a single argv item.
+    return value[:-1] + r"\;" if value.endswith(";") else value
 
 
 class Tmux:
@@ -176,6 +164,7 @@ class Tmux:
         return tail.encode("utf-8")[-65536:].decode("utf-8", errors="ignore")
 
     def check_input(self, pane: Pane, allow_starting: bool = False) -> tuple[bool, str]:
+        """Check the registered target without interpreting the program's output."""
         status = self.run(
             "display-message",
             "-p",
@@ -191,6 +180,13 @@ class Tmux:
             return False, "agent is still starting"
         if len(fields) > 5 and fields[5] == "1":
             return False, "task worker collects assignments from SQLite"
+        return True, ""
+
+    def _check_notice(self, pane: Pane, allow_starting: bool) -> tuple[bool, str]:
+        """Defer unsolicited notices when a dialog may have focus."""
+        ready, reason = self.check_input(pane, allow_starting)
+        if not ready:
+            return False, reason
         screen = self.capture(pane, 20)
         if _SELECTED.search(screen) or _APPROVAL.search(screen) or _PERMISSION.search(screen):
             return False, "pane may be showing an approval or selection dialog"
@@ -198,45 +194,46 @@ class Tmux:
 
     def notice(self, pane: Pane, text: str, allow_starting: bool = False) -> tuple[bool, str]:
         with lock(self.state_dir / "locks", f"pane-{pane.id.lstrip('%')}"):
-            ready, reason = self.check_input(pane, allow_starting)
+            ready, reason = self._check_notice(pane, allow_starting)
             if not ready:
                 return False, reason
             self.run("send-keys", "-t", pane.id, "-l", "--", text)
             time.sleep(_SUBMIT_DELAY)
-            ready, reason = self.check_input(pane, allow_starting)
+            ready, reason = self._check_notice(pane, allow_starting)
             if not ready:
                 return False, reason
             self.run("send-keys", "-t", pane.id, "Enter")
             return True, ""
 
-    def send_keys(self, pane: Pane, text: str, keys: list[TerminalKey]) -> KeyDelivery:
-        """Deliver explicit terminal input, stopping if the pane becomes unsafe."""
+    def send_keys(self, pane: Pane, text: str, keys: list[str]) -> KeyDelivery:
+        """Deliver literal text and keys while the same pane remains ready."""
         if not isinstance(text, str) or len(text) > 4096:
             raise BusError("Terminal text must be a string of at most 4096 characters")
         if any(ord(character) < 32 or 127 <= ord(character) <= 159 for character in text):
             raise BusError("Terminal text cannot contain control characters; use named keys")
         if not isinstance(keys, list) or len(keys) > 16:
-            raise BusError("Provide at most 16 named terminal keys")
-        if any(not isinstance(key, str) or key not in _NAMED_KEYS for key in keys):
-            raise BusError("Unsupported terminal key; use the documented named keys")
+            raise BusError("Provide at most 16 terminal keys")
+        for key in keys:
+            if not isinstance(key, str) or not re.fullmatch(TERMINAL_KEY_PATTERN, key):
+                raise BusError("Use one character or a supported tmux key per entry")
         if not text and not keys:
-            raise BusError("Provide terminal text or at least one named key")
+            raise BusError("Provide terminal text or at least one key")
         text_sent = False
-        keys_sent: list[TerminalKey] = []
+        keys_sent: list[str] = []
         with lock(self.state_dir / "locks", f"pane-{pane.id.lstrip('%')}"):
             try:
                 ready, reason = self.check_input(pane)
                 if not ready:
                     return KeyDelivery(detail=reason)
                 if text:
-                    self.run("send-keys", "-t", pane.id, "-l", "--", text)
+                    self.run("send-keys", "-t", pane.id, "-l", "--", _input_argument(text))
                     text_sent = True
                 for key in keys:
                     time.sleep(_SUBMIT_DELAY)
                     ready, reason = self.check_input(pane)
                     if not ready:
                         return KeyDelivery(text_sent, tuple(keys_sent), reason)
-                    self.run("send-keys", "-t", pane.id, "--", key)
+                    self.run("send-keys", "-t", pane.id, "--", _input_argument(key))
                     keys_sent.append(key)
             except BusError as error:
                 return KeyDelivery(text_sent, tuple(keys_sent), str(error))
