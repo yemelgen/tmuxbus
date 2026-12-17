@@ -7,7 +7,7 @@ from typing import Self
 from dotenv import load_dotenv
 
 from exceptions import BusError
-from models.agents import Agent, Workspace
+from models.agents import Agent, Guest, Workspace
 from settings import (
     CONFIG_PATH,
     DEFAULT_HOST,
@@ -106,7 +106,7 @@ def load_config(
         raise BusError("workspaces must be a TOML table")
     for name, raw in raw_workspaces.items():
         valid_name(name)
-        if not isinstance(raw, dict) or set(raw) - {"directory", "agents"}:
+        if not isinstance(raw, dict) or set(raw) - {"directory", "agents", "guests"}:
             raise BusError(f"Invalid workspace profile: {name}")
         directory = _path(raw.get("directory", "~"), path.parent)
         agents = []
@@ -167,7 +167,22 @@ def load_config(
                     role,
                 )
             )
-        profiles[name] = Workspace(name, directory, tuple(agents))
+        guests = []
+        raw_guests = raw.get("guests", [])
+        if not isinstance(raw_guests, list):
+            raise BusError(f"{name}: guests must be an array of tables")
+        for item in raw_guests:
+            if not isinstance(item, dict) or set(item) - {"name", "scope"}:
+                raise BusError(f"Invalid guest profile in {name}")
+            guest_name = valid_name(item.get("name", ""))
+            if guest_name in names:
+                raise BusError(f"Duplicate agent or guest {name}/{guest_name}")
+            names.add(guest_name)
+            scope = item.get("scope", "")
+            if not isinstance(scope, str) or len(scope) > 1000:
+                raise BusError("Guest scope must be a string of at most 1000 characters")
+            guests.append(Guest(guest_name, clean_text(scope, "Scope")))
+        profiles[name] = Workspace(name, directory, tuple(agents), tuple(guests))
     selected_socket = (
         Path(socket).expanduser().resolve() if socket else environment_path("TMUXBUS_SOCKET")
     )

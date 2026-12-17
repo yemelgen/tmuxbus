@@ -21,6 +21,8 @@ def register_tools(server: FastMCP, bus: Bus) -> None:
         a recent heartbeat, false means expired or departed, not proof of model responsiveness.
         Guest entries include last_seen and lease_expires_at. Finished idle guests are removed;
         unread mail and active assignment/report addresses retain their offline registration.
+        configured=true marks a guest address from the project config: it always accepts mail,
+        running shows whether a client holds its lease, and it is never launched or removed.
         Returns available role, scope, account, and context mode, without reading terminal text.
         """
         return bus.list_agents(workspace)
@@ -30,7 +32,11 @@ def register_tools(server: FastMCP, bus: Bus) -> None:
     def register_guest(
         workspace: WorkspaceName,
         name: Annotated[
-            str, Field(description="Your distinct guest address; never a configured team name.")
+            str,
+            Field(
+                description="Your distinct guest address, or a configured guest address your "
+                "task names; never a team agent's name."
+            ),
         ],
         scope: Annotated[str, Field(description="Brief description of this guest's work.")] = "",
     ) -> JsonObject:
@@ -42,6 +48,11 @@ def register_tools(server: FastMCP, bus: Bus) -> None:
         starts a 90-second presence lease, reserves no team role, and does not launch a process.
         Non-pane guests call heartbeat_guest every 30 seconds and leave_guest when finished.
         Re-registering preserves their mail; expiry alone does not delete messages or tasks.
+
+        A configured guest (configured=true) has one holder at a time. Registering attaches you
+        and keeps its configured scope and waiting mail. While another lease is live the call
+        fails and names the expiry; if your own earlier call succeeded, renew it with
+        heartbeat_guest instead of registering again.
         """
         return bus.register_guest(workspace, name, scope)
 
@@ -64,6 +75,8 @@ def register_tools(server: FastMCP, bus: Bus) -> None:
         Stop its heartbeat loop first. Unread incoming/outgoing mail and queued/running
         assignments or bound reports retain an offline address. Messages and task history
         are preserved. Repeated departure is harmless; pane-backed agents exit their launcher.
+        Leaving a configured guest only marks it offline; its address and mail stay for the
+        next holder.
         """
         return bus.leave_guest(workspace, agent)
 

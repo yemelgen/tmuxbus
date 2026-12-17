@@ -46,7 +46,8 @@ from the nearest header with a `name`. You can add `account: work`. The
 - Override the name, role or scope with `-n`, `-r` or `-s`. Pass a command
   last. `-n` resets the role to `coder` unless you pass `-r`. With no header,
   `-r` or `-s` alone uses the directory name.
-- Repeated ad hoc names get `-2`, `-3` and so on. Team addresses stay reserved.
+- Repeated ad hoc names get `-2`, `-3` and so on. Team and configured guest
+  addresses stay reserved.
   Exit the current agent before reusing its pane.
 
 ## Headerless workspace agents

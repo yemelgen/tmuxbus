@@ -104,6 +104,7 @@ def resolve_agent(
     """Resolve identity and launch settings before reserving a pane or starting a client."""
     workspace_profile = configuration.workspaces.get(workspace)
     configured_agents = workspace_profile.agents if workspace_profile else ()
+    configured_guests = workspace_profile.guests if workspace_profile else ()
     explicit_profile = profile is not None
     header: dict[str, str] = {}
     if not explicit_profile:
@@ -159,4 +160,5 @@ def resolve_agent(
         raise BusError(f"Agent directory does not exist: {agent.directory}")
     if agent.prompt and not agent.prompt.is_file():
         raise BusError(f"Prompt file does not exist: {agent.prompt}")
-    return AgentSelection(agent, bool(profile), frozenset(item.name for item in configured_agents))
+    reserved = {item.name for item in configured_agents} | {item.name for item in configured_guests}
+    return AgentSelection(agent, bool(profile), frozenset(reserved))

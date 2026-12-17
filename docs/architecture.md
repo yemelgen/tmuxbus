@@ -58,8 +58,9 @@ its connection to every participating helper.
 
 Guest cleanup can race with a send. Revalidate guest recipients in the
 message transaction and guest report addresses when assigning work.
-Preserve addresses used by unread mail or active runs. See
-[guest presence](mcp-tools.md#guest-presence).
+Preserve addresses used by unread mail or active runs. Cleanup skips
+[configured guests](workspaces.md#configured-guests) that project files
+still declare. See [guest presence](mcp-tools.md#guest-presence).
 
 ## Delivery
 

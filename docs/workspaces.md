@@ -66,6 +66,35 @@ For a larger team, adapt [team.toml](../examples/team.toml). Create the
 referenced directories and prompt files first. Configured names are reserved
 even when the agents are offline.
 
+## Configured guests
+
+Team agents run in panes that tmuxbus starts. A configured guest is a fixed
+address for an outside client, such as an IDE assistant. Short-lived
+sessions take turns holding it.
+
+```toml
+[[workspace.guests]]
+name = "researcher"
+scope = "Research queue: sessions attach here"
+```
+
+Guest names follow the agent name rules and must differ from agent names.
+`scope` is optional, up to 1,000 characters.
+
+- Like an offline team agent, the address always receives mail and
+  assignments. Mail waits for the next holder.
+- `register_guest` with that name attaches with a normal
+  [guest lease](mcp-tools.md#configured-guests). It keeps the configured scope.
+- One holder at a time. While a lease is live, another attach fails and
+  names the expiry time.
+- Leaving, an expired lease and cleanup mark it offline but keep the address.
+- `list_agents` shows `kind: "guest"` with `configured: true`.
+  `workspace start` never launches it.
+- An ad hoc `agent` pane with the same name gets a suffix such as `-2`.
+
+Remove the entry to retire the address. It then becomes an ordinary guest,
+and unread mail keeps it registered until acknowledged.
+
 ## Registration
 
 The CLI records the canonical path of the project file in SQLite. The running

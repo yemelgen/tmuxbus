@@ -1,4 +1,5 @@
 import sqlite3
+from collections.abc import Collection
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -22,8 +23,23 @@ class Store(Database):
             is not None
         )
 
-    def register_guest(self, workspace: str, name: str, scope: str) -> JsonObject:
+    def register_guest(
+        self, workspace: str, name: str, scope: str, exclusive: bool = False
+    ) -> JsonObject:
+        """Start or refresh a lease; an exclusive lease refuses while another is live."""
         with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if exclusive:
+                held = db.execute(
+                    "SELECT lease_expires_at FROM guests WHERE workspace=? AND name=? "
+                    "AND lease_expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
+                    (workspace, name),
+                ).fetchone()
+                if held:
+                    raise BusError(
+                        f"Guest {workspace}/{name} already has a live holder until {held[0]}. "
+                        "Attach after that time; the current holder renews with heartbeat_guest."
+                    )
             db.execute(
                 """
                 INSERT INTO guests (workspace, name, scope, lease_expires_at)
@@ -65,7 +81,7 @@ class Store(Database):
             )
             return self.read_guest(db, workspace, name)
 
-    def leave_guest(self, workspace: str, name: str) -> JsonObject:
+    def leave_guest(self, workspace: str, name: str, keep: bool = False) -> JsonObject:
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             db.execute(
@@ -74,24 +90,44 @@ class Store(Database):
                 "WHERE workspace=? AND name=?",
                 (workspace, name),
             )
-            self._prune_guests(db, workspace, name)
+            if not keep:
+                self._prune_guests(db, workspace, name)
             retained = db.execute(
                 "SELECT 1 FROM guests WHERE workspace=? AND name=?", (workspace, name)
             ).fetchone()
-            return {"workspace": workspace, "name": name, "running": False, "removed": not retained}
+            removed = not (keep or retained)
+            return {"workspace": workspace, "name": name, "running": False, "removed": removed}
 
-    def prune_guests(self) -> int:
+    def ensure_guest(self, workspace: str, name: str, scope: str) -> None:
+        """Record an offline configured guest so its mail keeps it registered without its entry."""
+        with self.connection() as db:
+            db.execute(
+                "INSERT INTO guests (workspace, name, scope) VALUES (?, ?, ?) "
+                "ON CONFLICT DO NOTHING",
+                (workspace, name, scope),
+            )
+
+    def guest_workspaces(self) -> list[str]:
+        with self.connection() as db:
+            return [row[0] for row in db.execute("SELECT DISTINCT workspace FROM guests")]
+
+    def prune_guests(self, kept: Collection[tuple[str, str]] = ()) -> int:
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
-            return self._prune_guests(db)
+            return self._prune_guests(db, kept=kept)
 
     @staticmethod
     def _prune_guests(
-        db: sqlite3.Connection, workspace: str | None = None, name: str | None = None
+        db: sqlite3.Connection,
+        workspace: str | None = None,
+        name: str | None = None,
+        kept: Collection[tuple[str, str]] = (),
     ) -> int:
-        """Drop inactive registrations only; preserve mail and assignment/report addresses."""
+        """Drop inactive registrations only; preserve mail, assignment/report and kept addresses."""
+        pairs = ",".join("(?, ?)" for _ in kept)
+        exclusion = f"AND (workspace, name) NOT IN (VALUES {pairs})" if kept else ""
         return db.execute(
-            """
+            f"""
             DELETE FROM guests
             WHERE (? IS NULL OR workspace=?) AND (? IS NULL OR name=?)
                 AND (disconnected_at IS NOT NULL OR
@@ -107,8 +143,16 @@ class Store(Database):
                     AND (r.agent=guests.name OR r.report_recipient=guests.name)
                     AND r.status IN ('queued','running')
                 )
+                {exclusion}
             """,
-            (workspace, workspace, name, name, f"-{GUEST_CLEANUP_GRACE_SECONDS} seconds"),
+            (
+                workspace,
+                workspace,
+                name,
+                name,
+                f"-{GUEST_CLEANUP_GRACE_SECONDS} seconds",
+                *(value for pair in kept for value in pair),
+            ),
         ).rowcount
 
     def guests(self, workspace: str) -> list[JsonObject]:

@@ -21,6 +21,9 @@ def test_mcp_guest_roundtrip_and_tool_schemas(bus: Bus) -> None:
             assert "launch identity" in tools["list_agents"].description
             assert "do not register a second identity" in tools["register_guest"].description
             assert "without launch identity" in tools["register_guest"].description
+            assert "configured=true" in tools["list_agents"].description
+            assert "one holder at a time" in tools["register_guest"].description
+            assert "only marks it offline" in tools["leave_guest"].description
             assert "before acknowledging" in tools["read_messages"].description
             assert "already saved messages" in tools["retry_notifications"].description
             assert "does not launch an offline worker" in tools["assign_task"].description

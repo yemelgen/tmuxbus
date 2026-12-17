@@ -22,6 +22,7 @@ INSTRUCTIONS = (
     "instead of adding a guest mailbox. "
     "If launch identity is absent, such as for a remote MCP client, use the workspace "
     "specified by the user or task and register_guest with your own distinct name. "
+    "Attach to a configured guest address only when your task names it. "
     "Ask for a workspace if it is unclear. Never borrow a configured team member's name. "
     "This is one shared server: its environment, cwd, and TMUX_PANE do not identify you."
     " Non-pane guests renew their 90-second lease with heartbeat_guest every 30 seconds "

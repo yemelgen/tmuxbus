@@ -5,6 +5,7 @@ from pathlib import Path
 import services.workspaces as workspaces
 from adapters.tmux import Tmux
 from config import Config
+from constants import GUEST_HEARTBEAT_SECONDS
 from contracts import JsonObject
 from exceptions import BusError
 from locking import lock
@@ -54,6 +55,14 @@ class Bus:
     def _profile(self, workspace: str) -> Workspace | None:
         return self.workspace_config(workspace).workspaces.get(workspace)
 
+    def _configured_guests(self, workspace: str) -> set[str]:
+        """Return configured guest names for cleanup; an unreadable workspace file has none."""
+        try:
+            profile = self._profile(workspace)
+        except BusError:
+            return set()
+        return {item.name for item in profile.guests} if profile else set()
+
     def _workspace_root(self, workspace: str, profile: Workspace) -> Path:
         manifest = self.store.profiles().get(workspace)
         return (manifest.parent if manifest else profile.directory).resolve()
@@ -85,6 +94,7 @@ class Bus:
         valid_name(workspace)
         profile = self._profile(workspace)
         configured = {agent.name: agent for agent in profile.agents} if profile else {}
+        configured_guests = {guest.name: guest for guest in profile.guests} if profile else {}
         running = {}
         for pane in self.tmux.panes():
             if pane.workspace == workspace:
@@ -108,7 +118,18 @@ class Bus:
                 item.setdefault("account", configured[name].account or "default")
                 item["role"] = configured[name].role
             result.append(item)
-        for guest in self.store.guests(workspace):
+        guests = {guest["name"]: guest for guest in self.store.guests(workspace)}
+        for entry in configured_guests.values():
+            # A pane that predates the entry holds the same inbox until it exits.
+            if entry.name not in running:
+                result.append(
+                    self._configured_guest(
+                        workspace, entry.name, entry.scope, guests.get(entry.name)
+                    )
+                )
+        for guest in guests.values():
+            if guest["name"] in configured_guests:
+                continue
             if guest["name"] in configured or guest["name"] in running:
                 raise BusError(
                     f"Guest name conflicts with a pane agent: {workspace}/{guest['name']}"
@@ -116,17 +137,40 @@ class Bus:
             result.append(guest)
         return result
 
+    @staticmethod
+    def _configured_guest(
+        workspace: str, name: str, scope: str, lease: JsonObject | None
+    ) -> JsonObject:
+        """Describe a configured guest; a row created only by mail delivery was never held."""
+        lease = lease or {}
+        held = lease.get("lease_expires_at") is not None
+        return {
+            "workspace": workspace,
+            "name": name,
+            "kind": "guest",
+            "configured": True,
+            "scope": scope,
+            "running": bool(lease.get("running")),
+            "last_seen": lease["last_seen"] if held else None,
+            "lease_expires_at": lease.get("lease_expires_at"),
+            "disconnected_at": lease.get("disconnected_at"),
+            "heartbeat_interval_seconds": GUEST_HEARTBEAT_SECONDS,
+        }
+
     def register_guest(self, workspace: str, name: str, scope: str = "") -> JsonObject:
         valid_name(workspace)
         valid_name(name)
         clean_text(scope, "Scope")
         if len(scope) > 1000:
             raise BusError("Scope must be at most 1000 characters")
-        roster = self.list_agents(workspace)
-        if any(item["name"] == name and item["kind"] == "pane" for item in roster):
+        target = next((item for item in self.list_agents(workspace) if item["name"] == name), {})
+        if target.get("kind") == "pane":
             raise BusError(f"Name reserved for a pane agent: {workspace}/{name}")
         if self._profile(workspace) is None and workspace not in self.tmux.sessions():
             raise BusError(f"Unknown workspace {workspace}; create it or add a profile first")
+        if target.get("configured"):
+            lease = self.store.register_guest(workspace, name, target["scope"], exclusive=True)
+            return self._configured_guest(workspace, name, target["scope"], lease)
         return self.store.register_guest(workspace, name, scope)
 
     def heartbeat_guest(self, workspace: str, agent: str) -> JsonObject:
@@ -139,10 +183,22 @@ class Bus:
         valid_name(agent)
         if self.tmux.find(workspace, agent):
             raise BusError("Pane-backed agents use pane lifecycle, not guest leases")
-        return self.store.leave_guest(workspace, agent)
+        return self.store.leave_guest(
+            workspace, agent, keep=agent in self._configured_guests(workspace)
+        )
 
     def prune_guests(self) -> int:
-        return self.store.prune_guests()
+        kept = [
+            (workspace, name)
+            for workspace in self.store.guest_workspaces()
+            for name in self._configured_guests(workspace)
+        ]
+        return self.store.prune_guests(kept)
+
+    def _record_guests(self, workspace: str, roster: dict[str, JsonObject], *names: str) -> None:
+        for name in set(names):
+            if roster.get(name, {}).get("configured"):
+                self.store.ensure_guest(workspace, name, roster[name]["scope"])
 
     def send_message(
         self,
@@ -165,6 +221,7 @@ class Bus:
             raise BusError(f"Sender {workspace}/{sender} is not running or registered as a guest")
         if recipient not in roster:
             raise BusError(f"Unknown recipient {workspace}/{recipient}")
+        self._record_guests(workspace, roster, sender, recipient)
         message = self.store.enqueue(
             workspace,
             sender,
@@ -396,6 +453,7 @@ class Bus:
             raise BusError(f"Unknown assignee {workspace}/{agent}")
         target = roster[agent]
         mode = "guest" if target["kind"] == "guest" else target.get("context_mode", "persistent")
+        self._record_guests(workspace, roster, agent, actor)
         run = self.assignments.assign(
             workspace,
             name,

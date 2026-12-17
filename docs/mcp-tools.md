@@ -53,6 +53,22 @@ grace period. Unread mail, active assignments and pending reports keep the
 address registered. Cleanup preserves messages and task history. If an
 address is gone, register again.
 
+### Configured guests
+
+A [configured guest](workspaces.md#configured-guests) appears in
+`list_agents` with `configured: true` and always accepts mail. Attach to it
+only when your task names it.
+
+```python
+register_guest(workspace="my-project", name="researcher")
+```
+
+The result shows the configured scope and `running: true`. While another
+lease is live, the call fails and names the expiry time. If your own earlier
+call succeeded, keep it alive with `heartbeat_guest`. Leaving or letting the
+lease expire marks the address offline. The address and its mail stay for
+the next holder.
+
 ## Send and retry
 
 A running pane or registered guest can send up to 65,536 characters to

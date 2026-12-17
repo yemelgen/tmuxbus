@@ -17,10 +17,19 @@ class Agent:
 
 
 @dataclass(frozen=True)
+class Guest:
+    """A configured address that an outside client holds with a guest lease."""
+
+    name: str
+    scope: str = ""
+
+
+@dataclass(frozen=True)
 class Workspace:
     name: str
     directory: Path
     agents: tuple[Agent, ...] = ()
+    guests: tuple[Guest, ...] = ()
 
 
 @dataclass(frozen=True)
