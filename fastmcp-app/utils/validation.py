@@ -15,6 +15,14 @@ def valid_name(value: str) -> str:
     return value
 
 
+def agent_address(name: str, role: str) -> str:
+    """Build one address for both workspace profiles and directory launches."""
+    valid_name(name)
+    if not role or name.endswith(f"-{role}"):
+        return name
+    return valid_name(f"{name}-{role}")
+
+
 def clean_text(value: str, label: str) -> str:
     if any(ord(char) < 32 or ord(char) == 127 for char in value):
         raise BusError(f"{label} must not contain control characters")

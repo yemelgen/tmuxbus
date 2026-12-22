@@ -16,7 +16,8 @@ account and prompt without launching.
 The first available setting wins.
 
 1. `-a NAME`. Use `-a default` to force the client's native account.
-2. The selected workspace agent's `account`.
+2. The selected workspace agent's `account`. A matching directory launch
+   also uses this setting when it runs the same client.
 3. The nearest named `AGENTS.md` header's `account`.
 4. The client's native account.
 
@@ -46,9 +47,24 @@ from the nearest header with a `name`. You can add `account: work`. The
 - Override the name, role or scope with `-n`, `-r` or `-s`. Pass a command
   last. `-n` resets the role to `coder` unless you pass `-r`. With no header,
   `-r` or `-s` alone uses the directory name.
-- Repeated ad hoc names get `-2`, `-3` and so on. Team and configured guest
-  addresses stay reserved.
-  Exit the current agent before reusing its pane.
+- Repeated directory launches get `-2`, `-3` and so on, skipping reserved
+  and occupied addresses. Exit the current agent before reusing its pane.
+
+### Share an address with a workspace agent
+
+For the header above, set `name = "my-project"` and `role = "maintainer"`
+in the workspace agent and point its `directory` at the folder containing
+that header. Both launchers use `my-project-maintainer`. This works for
+persistent agents, including from a subdirectory that inherits the header.
+
+- `agent -a work` uses the shared address if free. It keeps the current
+  directory, header defaults and launch flags. An extra pane gets a suffix.
+- `tmuxbus workspace start my-project-maintainer` skips an occupied address.
+  `agent -p my-project-maintainer` requires the exact address to be free.
+  Both use the configured launch settings.
+
+Guests, explicit `-n` or `-r` overrides and headers in other directories cannot
+claim a team's address. Configured guests and `per_task` workers stay reserved.
 
 ## Headerless workspace agents
 

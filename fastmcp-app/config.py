@@ -17,7 +17,7 @@ from settings import (
     XDG_CONFIG_FALLBACK,
     XDG_STATE_FALLBACK,
 )
-from utils.validation import clean_text, valid_name
+from utils.validation import agent_address, clean_text, valid_name
 
 
 def load_environment() -> None:
@@ -126,7 +126,8 @@ def load_config(
                 "role",
             }:
                 raise BusError(f"Invalid agent profile in {name}")
-            agent_name = valid_name(item.get("name", ""))
+            role = valid_name(item["role"]) if "role" in item else ""
+            agent_name = agent_address(item.get("name", ""), role)
             if agent_name in names:
                 raise BusError(f"Duplicate agent {name}/{agent_name}")
             names.add(agent_name)
@@ -144,7 +145,6 @@ def load_config(
                 raise BusError("Agent scope must be a string")
             context_mode = item.get("context_mode", "persistent")
             account = valid_name(item["account"]) if "account" in item else None
-            role = valid_name(item["role"]) if "role" in item else ""
             if context_mode not in {"persistent", "per_task"}:
                 raise BusError("context_mode must be persistent or per_task")
             if context_mode == "per_task":

@@ -406,7 +406,7 @@ def test_workspace_agent_can_supply_command_role_and_account_without_header(
 name = "my-project"
 directory = "."
 [[workspace.agents]]
-name = "backend-worker"
+name = "backend"
 role = "worker"
 directory = "backend"
 command = ["claude", "--model", "sonnet"]
@@ -431,6 +431,33 @@ account = "work"
         account="default",
     )
     assert explicit["account"] == "default"
+
+
+def test_matching_header_uses_workspace_account_only_for_the_same_client(
+    profiles: Profiles, bus: Bus, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    profiles.add("claude", "work", tmp_path)
+    (tmp_path / "AGENTS.md").write_text(
+        "---\nname: project\nrole: maintainer\ncommand: claude\naccount: default\n---\n"
+    )
+    manifest = tmp_path / "tmuxbus.toml"
+    manifest.write_text("""
+[workspace]
+name = "local"
+[[workspace.agents]]
+name = "project"
+role = "maintainer"
+command = ["claude"]
+account = "work"
+""")
+    bus.register_workspace(manifest)
+    bus.tmux = CurrentTmux()
+    monkeypatch.setenv("TMUX_PANE", "%9")
+    monkeypatch.chdir(tmp_path)
+    assert bus.start_agents("local", dry_run=True)[0]["account"] == "work"
+    assert dry_run_agent(bus)["account"] == "work"
+    assert dry_run_agent(bus, account="default")["account"] == "default"
+    assert dry_run_agent(bus, command=["codex"])["account"] == "default"
 
 
 def test_prompt_file_is_discovered_but_can_be_disabled(

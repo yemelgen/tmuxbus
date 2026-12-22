@@ -23,6 +23,53 @@ prompt = "PROMPT.md"
     assert agent.prompt == tmp_path / "project/backend/PROMPT.md"
 
 
+def test_roles_distinguish_agents_with_the_same_base_name(tmp_path: Path) -> None:
+    path = tmp_path / "tmuxbus.toml"
+    path.write_text("""
+[workspace]
+name = "team"
+[[workspace.agents]]
+name = "project"
+role = "maintainer"
+command = ["claude"]
+[[workspace.agents]]
+name = "project"
+role = "researcher"
+command = ["codex"]
+[[workspace.agents]]
+name = "project-qa"
+role = "qa"
+command = ["claude"]
+[[workspace.agents]]
+name = "worker"
+command = ["claude"]
+""")
+    agents = load_config(path).workspace("team").agents
+    assert [agent.name for agent in agents] == [
+        "project-maintainer",
+        "project-researcher",
+        "project-qa",
+        "worker",
+    ]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        '[[workspace.agents]]\nname="project-qa"\ncommand=["claude"]',
+        '[[workspace.guests]]\nname="project-qa"',
+    ],
+)
+def test_duplicate_addresses_are_rejected_after_adding_the_role(tmp_path: Path, extra: str) -> None:
+    path = tmp_path / "tmuxbus.toml"
+    path.write_text(
+        '[workspace]\nname="team"\n[[workspace.agents]]\n'
+        'name="project"\nrole="qa"\ncommand=["claude"]\n' + extra
+    )
+    with pytest.raises(BusError, match="Duplicate .*team/project-qa"):
+        load_config(path)
+
+
 def test_project_file_declares_configured_guests(tmp_path: Path) -> None:
     path = tmp_path / "tmuxbus.toml"
     path.write_text("""

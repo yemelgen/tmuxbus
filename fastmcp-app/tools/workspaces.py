@@ -59,10 +59,12 @@ def register_tools(server: FastMCP, bus: Bus) -> None:
     ) -> list[JsonObject]:
         """Launch configured workspace agents in new tmux windows, skipping running names.
 
-        agents selects exact configured addresses; omit it for the whole team. Uses the manifest's
-        command, account, role, directory, and prompt. dry_run previews without launching. It may
-        create the target session, but does not attach your terminal or register guest identities.
-        Start an offline assignee with queued work instead of reassigning it; launching does not
-        create assignments.
+        agents selects full addresses (name-role when a role is set). Omit it for the whole team.
+        A directory launch using the same address counts as running. Numbered extra panes have
+        separate addresses.
+        New launches use the manifest's command, account, role, directory, and prompt.
+        dry_run previews without launching. A regular start may create the target session.
+        It leaves your terminal detached and creates no guest registrations or assignments.
+        Start an offline assignee with queued work instead of reassigning it.
         """
         return bus.start_agents(workspace, agents, dry_run)

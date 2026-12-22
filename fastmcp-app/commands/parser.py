@@ -130,7 +130,7 @@ def _agent(parser: CommandParser) -> None:
         "--profile",
         dest="profile",
         metavar="NAME",
-        help="Select a configured team agent from tmuxbus.toml",
+        help="Select a configured team agent by address (name-role when a role is set)",
     )
     parser.add_argument("-a", "--account", help="Account profile; overrides AGENTS.md account")
     parser.add_argument(

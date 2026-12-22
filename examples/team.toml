@@ -2,8 +2,10 @@
 name = "my-project"
 directory = "."
 
+# A backend/AGENTS.md header with name backend and role worker lets
+# directory launches share this address with workspace start.
 [[workspace.agents]]
-name = "backend-worker"
+name = "backend"
 role = "worker"
 directory = "backend"
 command = ["claude"]
@@ -11,7 +13,7 @@ prompt = "PROMPT.md"
 scope = "Backend changes and pull requests"
 
 [[workspace.agents]]
-name = "frontend-worker"
+name = "frontend"
 role = "worker"
 directory = "frontend"
 command = ["claude"]
@@ -19,28 +21,28 @@ prompt = "PROMPT.md"
 scope = "Frontend changes and pull requests"
 
 [[workspace.agents]]
-name = "my-project-qa"
+name = "my-project"
 role = "qa"
 command = ["claude"]
 prompt = "PROMPT.md"
 scope = "Product QA on the local stack"
 
 [[workspace.agents]]
-name = "my-project-reviewer"
+name = "my-project"
 role = "reviewer"
 command = ["codex", "--no-daemon"]
 prompt = "PROMPT.md"
 scope = "Independent code review"
 
 [[workspace.agents]]
-name = "my-project-monitor"
+name = "my-project"
 role = "monitor"
 command = ["claude"]
 prompt = "PROMPT.md"
 scope = "Release monitoring"
 
 [[workspace.agents]]
-name = "my-project-researcher"
+name = "my-project"
 role = "researcher"
 command = ["claude"]
 prompt = "PROMPT.md"
@@ -48,7 +50,7 @@ scope = "Research, evidence gathering, and implementation specs"
 context_mode = "per_task"
 
 [[workspace.agents]]
-name = "my-project-coordinator"
+name = "my-project"
 role = "coordinator"
 command = ["claude"]
 prompt = "PROMPT.md"

@@ -34,15 +34,25 @@ name = "worker"
 command = ["claude"]
 ```
 
-Workspace and agent names use 1–64 ASCII letters, digits, underscores or
-hyphens, starting with a letter or digit. Agent names must be unique within
-the workspace. Put each command argument in its own array element.
+Workspace names and agent addresses use 1–64 ASCII letters, digits, underscores
+or hyphens, starting with a letter or digit. Put each command argument in its
+own array element.
+
+With `name = "backend"` and `role = "worker"`, the address is `backend-worker`.
+Use that address for `agent -p`, `workspace start`, messages and assignments.
+The same name can have several roles. Each resulting address must be unique
+and fit the length limit. Names without a role, guest names and names already
+ending in the matching `-role` stay unchanged.
+
+Restart older MCP servers with the updated code before shortening names in
+a registered manifest. Older versions use the literal name as the address.
 
 | Optional agent field | Effect |
 | --- | --- |
 | `directory` | Working directory relative to the workspace root. Defaults to `.`. |
 | `prompt` | Startup file relative to the agent directory. |
-| `role`, `scope` | Role and description shown in the roster. |
+| `role` | Added to the name to form the agent address and shown in the roster. |
+| `scope` | Description shown in the roster. |
 | `account` | Named [client account](profiles.md#account-selection). |
 | `context_mode` | `persistent` by default. [`per_task`](tasks.md#fresh-researcher-context) runs a fresh Claude process per assignment. |
 
@@ -63,8 +73,10 @@ Starting the whole team after `worker` starts only the missing members, in
 file order. An agent that exits leaves a login shell in its window.
 
 For a larger team, adapt [team.toml](../examples/team.toml). Create the
-referenced directories and prompt files first. Configured names are reserved
-even when the agents are offline.
+referenced directories and prompt files first. To use the same address with
+`agent` and `workspace start`, match the name and role in the repository's
+[`AGENTS.md` header](profiles.md#share-an-address-with-a-workspace-agent).
+Other configured names stay reserved even while offline.
 
 ## Configured guests
 

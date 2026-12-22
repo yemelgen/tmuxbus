@@ -6,7 +6,7 @@ from pathlib import Path
 from config import Config
 from exceptions import BusError
 from models.agents import Agent, AgentSelection
-from utils.validation import clean_text, valid_name
+from utils.validation import agent_address, clean_text, valid_name
 
 
 def read_header(directory: Path) -> tuple[dict[str, str], Path | None]:
@@ -55,7 +55,7 @@ def directory_agent(
                 "For a configured team member use: tmuxbus agent --profile NAME"
             )
     selected_role = role or (header.get("role") if name is None else None) or "coder"
-    address = valid_name(f"{selected_name}-{selected_role}")
+    address = agent_address(selected_name, selected_role)
     selected_scope = (
         scope if scope is not None else header.get("scope", f"Works in {directory.name}")
     )
@@ -105,10 +105,12 @@ def resolve_agent(
     workspace_profile = configuration.workspaces.get(workspace)
     configured_agents = workspace_profile.agents if workspace_profile else ()
     configured_guests = workspace_profile.guests if workspace_profile else ()
+    reserved = {item.name for item in configured_agents} | {item.name for item in configured_guests}
     explicit_profile = profile is not None
     header: dict[str, str] = {}
+    header_file = None
     if not explicit_profile:
-        header, _ = read_header(directory)
+        header, header_file = read_header(directory)
         if not guest and not header and name is None and role is None and scope is None:
             matching = [
                 item
@@ -152,13 +154,33 @@ def resolve_agent(
             name = name or f"guest-{uuid.uuid4().hex[:8]}"
             role = role or "researcher"
         agent = directory_agent(directory, name, role, scope, prompt, command, account)
-        if any(item.name == agent.name for item in configured_agents):
-            raise BusError(f"{agent.name} is a configured team name; use --profile {agent.name}")
+        member = next((item for item in configured_agents if item.name == agent.name), None)
+        if member:
+            if (
+                guest
+                or name is not None
+                or role is not None
+                or header_file is None
+                or header_file.parent.resolve() != member.directory
+                or (member.role and member.role != agent.role)
+                or member.context_mode != "persistent"
+            ):
+                raise BusError(
+                    f"{agent.name} is a configured team name; use --profile {agent.name}"
+                )
+            # Directory launches keep their command. Accounts belong to a specific client.
+            if (
+                account is None
+                and member.account
+                and Path(agent.command[0]).name == Path(member.command[0]).name
+            ):
+                agent = replace(agent, account=member.account)
+            # Leave suffix allocation to the workspace lock if the shared address is busy.
+            reserved.remove(member.name)
     if no_prompt or (guest and prompt is None):
         agent = replace(agent, prompt=None)
     if not agent.directory.is_dir():
         raise BusError(f"Agent directory does not exist: {agent.directory}")
     if agent.prompt and not agent.prompt.is_file():
         raise BusError(f"Prompt file does not exist: {agent.prompt}")
-    reserved = {item.name for item in configured_agents} | {item.name for item in configured_guests}
     return AgentSelection(agent, bool(profile), frozenset(reserved))

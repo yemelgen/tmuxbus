@@ -9,10 +9,11 @@ import pytest
 from adapters.tmux import Pane
 from config import Config
 from exceptions import BusError
-from models.agents import Agent, Workspace
+from models.agents import Agent, Guest, Workspace
 from services.agent_defaults import directory_agent, read_header, resolve_agent
 from services.agents import run_current_agent
 from services.bus import Bus
+from services.profiles import Profiles
 from tests.harness.agents import dry_run_agent
 from tests.harness.tmux import CurrentTmux, FakeTmux
 
@@ -142,7 +143,64 @@ def test_configured_profile_can_run_in_current_pane_without_a_header(
         )
 
 
-def test_header_cannot_impersonate_a_configured_team_name(
+def test_directory_launch_shares_the_workspace_address_and_numbers_extra_panes(
+    bus: Bus, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "project"
+    nested = root / "src"
+    nested.mkdir(parents=True)
+    (root / "AGENTS.md").write_text("---\nname: project\nrole: maintainer\ncommand: claude\n---\n")
+    (root / "PROMPT.md").write_text("Project instructions")
+    member = Agent("project-maintainer", ("codex",), root, role="maintainer")
+    bus.config.workspaces["local"] = Workspace("local", tmp_path, (member,))
+    Profiles(bus.store).add("claude", "second", tmp_path)
+    monkeypatch.chdir(nested)
+    monkeypatch.setenv("TMUX_PANE", "%9")
+    bus.tmux = CurrentTmux()
+
+    plan = bus.start_agents("local", dry_run=True)
+    first = dry_run_agent(bus, account="second")
+    assert first["agent"] == plan[0]["name"] == "project-maintainer"
+    assert first["account"] == "second"
+    assert first["command"] == ["claude"]
+    assert first["directory"] == str(nested)
+    assert first["prompt"] == str(root / "PROMPT.md")
+
+    bus.tmux.existing.append(Pane("%1", "local", member.name))
+    assert bus.start_agents("local", dry_run=True)[0]["status"] == "already_running"
+    assert dry_run_agent(bus)["agent"] == "project-maintainer-2"
+    with pytest.raises(BusError, match="already running"):
+        dry_run_agent(bus, profile=member.name)
+
+    bus.config.workspaces["local"] = Workspace(
+        "local", tmp_path, (member,), (Guest("project-maintainer-2"),)
+    )
+    assert dry_run_agent(bus)["agent"] == "project-maintainer-3"
+
+
+@pytest.mark.parametrize("conflict", ["directory", "role", "per_task", "guest"])
+def test_header_match_protects_unrelated_and_managed_profiles(
+    tmp_path: Path, bus: Bus, conflict: str
+) -> None:
+    (tmp_path / "AGENTS.md").write_text("---\nname: project\nrole: maintainer\n---\n")
+    member = Agent("project-maintainer", ("claude",), tmp_path, role="maintainer")
+    if conflict == "directory":
+        member = replace(member, directory=tmp_path.parent)
+    elif conflict == "role":
+        member = replace(member, role="reviewer")
+    elif conflict == "per_task":
+        member = replace(member, context_mode="per_task")
+    bus.config.workspaces["local"] = Workspace("local", tmp_path, (member,))
+    with pytest.raises(BusError, match="configured team name"):
+        if conflict == "guest":
+            resolve_agent(
+                bus.config, "local", tmp_path, name="project", role="maintainer", guest=True
+            )
+        else:
+            resolve_agent(bus.config, "local", tmp_path)
+
+
+def test_explicit_name_cannot_impersonate_a_configured_team_name(
     bus: Bus, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     profile = bus.config.workspaces["local"]
