@@ -23,11 +23,16 @@ asks `worker` to research a CSV export.
 
 ```python
 create_task(
-    workspace="my-project", name="TASK-123", actor="reviewer",
+    workspace="my-project",
+    name="TASK-123",
+    actor="reviewer",
     title="Choose a CSV export format",
 )
 assign_task(
-    workspace="my-project", name="TASK-123", actor="reviewer", agent="worker",
+    workspace="my-project",
+    name="TASK-123",
+    actor="reviewer",
+    agent="worker",
     instructions="Compare the sample exports. Record open questions in the report.",
     idempotency_key="TASK-123-research-1",
 )
@@ -47,7 +52,9 @@ have a supervisor that claims and finishes for them.
 get_task(workspace="my-project", name="TASK-123")
 get_assignment(workspace="my-project", agent="worker", run_id=42)
 claim_assignment(
-    workspace="my-project", agent="worker", run_id=42,
+    workspace="my-project",
+    agent="worker",
+    run_id=42,
     idempotency_key="TASK-123-worker-conversation-7",
 )
 ```
@@ -58,8 +65,11 @@ material actions. If it fails, stop and inspect the task history. Use
 
 ```python
 finish_assignment(
-    workspace="my-project", agent="worker", run_id=42,
-    status="done", result="Compared three samples in reports/TASK-123.md.",
+    workspace="my-project",
+    agent="worker",
+    run_id=42,
+    status="done",
+    result="Compared three samples in reports/TASK-123.md.",
 )
 ```
 
@@ -94,7 +104,10 @@ before interrupting a worker. Silence alone tells you little.
 
 ```python
 cancel_assignment(
-    workspace="my-project", agent="worker", run_id=42, actor="reviewer",
+    workspace="my-project",
+    agent="worker",
+    run_id=42,
+    actor="reviewer",
     reason="The export requirements changed.",
 )
 ```
